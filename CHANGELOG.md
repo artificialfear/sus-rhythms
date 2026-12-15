@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 — 2026-12-15
+- iPads: taps on names and votes no longer get lost when the screen refreshes in the background.
+- Board: canceling a meeting, or choosing "Skip: I'll pick", while nominations are being counted no longer gets overwritten by the late count.
+- Board: if the connection drops, nominations and votes from an earlier meeting are never counted again.
+
 ## 1.2.0 — 2026-11-20
 - **Play on iPads.** Students join with the game code and their number. Their iPad follows the game: the current rhythm, the Emergency Meeting, the suspects, the result, and who won.
 - **Nominate on iPads.** At each meeting, everyone still in taps who's most sus. The top picks become the suspects automatically, and you can still swap anyone.

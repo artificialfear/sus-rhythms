@@ -55,3 +55,8 @@ Mat's choices (2026-11-20): Apps Script relay; iPad nominations pick the suspect
 - Imposters don't see who the other imposters are. That could be an option.
 - Optional per-class win threshold scaling (e.g. "half the crew").
 - 6/8 and triplets in the parser and counts.
+
+## 1.2.1 (2026-12-15): live-play timing
+- `renderPlayer()` redraws only when the HTML changed; the countdown is filled in separately. Pass `true` after changing a button by hand.
+- `closeNominations` / `closeVote` drop the answer if the teacher has moved on (`MT !== m`). `pollNow` ignores votes and nominations for an earlier `mid`.
+- `tests/live_races.py` plays a 30-student class against the real relay code and covers all of the above.

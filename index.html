@@ -865,7 +865,9 @@ function spLeft(){
   return Math.max(0, (st.left || 0) - lag - (Date.now() - SP.recv) / 1000);
 }
 function spName(no){ var st = SP.st; return (st && st.names && st.names[no]) || ("#" + no); }
-function renderPlayer(){
+// The iPad checks in every couple of seconds. Redraw only when something really changed: rebuilding the buttons while a
+// student's finger is on one loses the tap. force = put back a button that was changed by hand ("Sending…").
+function renderPlayer(force){
   if (!SP) return;
   var st = SP.st, box = $("rStatus"), h = "", me = SP.no, L = "ABCD";
   var alive = st && st.alive ? st.alive.indexOf(me) >= 0 : true;
@@ -882,7 +884,7 @@ function renderPlayer(){
   } else if (ph === "meeting"){
     h = "<h2>🚨 EMERGENCY MEETING!</h2><div>Get ready to find the imposters.</div>";
   } else if (ph === "nominate"){
-    h = "<h2>Who's most sus?</h2><div class='tm' id='spTimer'>" + fmtTime(spLeft()) + "</div>";
+    h = "<h2>Who's most sus?</h2><div class='tm' id='spTimer'></div>";
     if (!alive) h += "<div>You're out, so you can't nominate. Keep listening!</div>";
     else {
       var cur = SP.sel || SP.mine.nom || 0;
@@ -892,9 +894,9 @@ function renderPlayer(){
   } else if (ph === "pick"){
     h = "<h2>Choosing the suspects…</h2>" + susList(st);
   } else if (ph === "defense"){
-    h = "<h2>Listen to the suspects!</h2><div class='tm' id='spTimer'>" + fmtTime(spLeft()) + "</div>" + susList(st);
+    h = "<h2>Listen to the suspects!</h2><div class='tm' id='spTimer'></div>" + susList(st);
   } else if (ph === "vote"){
-    h = "<h2>VOTE!</h2><div class='tm' id='spTimer'>" + fmtTime(spLeft()) + "</div>";
+    h = "<h2>VOTE!</h2><div class='tm' id='spTimer'></div>";
     if (!alive) h += "<div>You're out, so you can't vote.</div>";
     else if (SP.mine.vote){
       h += "<div style='font-size:1.2em'>You voted for <b>" + esc(SP.mine.vote === "skip" ? "Skip" : spName(+SP.mine.vote)) + "</b> 🔒</div><div class='muted'>Votes are locked. No changes!</div>";
@@ -920,7 +922,8 @@ function renderPlayer(){
     if (st.imps && st.imps.length) h += "<div class='muted' style='margin-top:8px'>The Imposters were " + esc(endDot(st.imps.join(", "))) + "</div>";
   }
   if (st && !alive && ph !== "end" && !(ph === "eject" && st.ej && st.ej.no === me)) h += '<div class="outbar">You\'re out, but keep clapping! 👏</div>';
-  box.innerHTML = h;
+  if (force === true || box._h !== h || !box.firstChild){ box.innerHTML = h; box._h = h; }
+  var tm = $("spTimer"); if (tm) tm.textContent = fmtTime(spLeft());
 }
 function endDot(t){ t = String(t); return /[.!?]$/.test(t) ? t : t + "."; }
 function G_or(st, n){ return (st.names && st.names[n]) || ("#" + n); }
@@ -940,7 +943,7 @@ $("rStatus").onclick = function(e){
       if (r && r.ok){ SP.mine.vote = r.vote; SP.sel = null; if (r.locked) toast("You already voted."); }
       else if (r && r.err === "closed") toast("Voting is closed. Use your hand!");
       else toast("Couldn't send your vote. Try again, or hold up your hand.");
-      renderPlayer();
+      renderPlayer(true);
     });
   }
   if (t.id === "spSos"){
@@ -950,7 +953,7 @@ $("rStatus").onclick = function(e){
       if (r && r.ok){ SP.mine.sos = true; toast("Sent! Your teacher will see it."); }
       else if (r && r.err === "used"){ SP.mine.sos = true; toast("You already used yours."); }
       else toast("Couldn't send. Try again.");
-      renderPlayer();
+      renderPlayer(true);
     });
   }
 };
@@ -1215,13 +1218,16 @@ function startMeeting(caller){
   al.onclick = go; setTimeout(go, 2800);
 }
 function startNominate(){
+  LV.noms = {}; LV.votes = {};   // nothing from an earlier meeting
   MT.step = "nominate"; MT.left = G.nom || 20; renderMeeting(); publish("nominate");
   runTimer(MT.left, closeNominations, true);
 }
 function closeNominations(){
   clearTimer(); sfx("close");
+  var m = MT;
   MT.step = "counting"; renderMeeting();
   pollNow().then(function(){
+    if (MT !== m || m.step !== "counting") return;   // the teacher canceled or chose to pick by hand while this was coming in
     var cnt = {}, alive = G.players.filter(function(p){ return p.alive; }).map(function(p){ return p.no; });
     Object.keys(LV.noms || {}).forEach(function(v){ var t = LV.noms[v]; if (alive.indexOf(+v) >= 0 && alive.indexOf(t) >= 0) cnt[t] = (cnt[t] || 0) + 1; });
     MT.nomCounts = cnt;
@@ -1323,9 +1329,12 @@ function startVote(){
 function closeVote(){
   clearTimer(); sfx("close");
   if (!G.live){ MT.step = "tally"; renderMeeting(); publish("tally"); return; }
+  var m = MT;
   MT.step = "tallywait"; renderMeeting(); publish("tally");
   setTimeout(function(){
+    if (MT !== m || m.step !== "tallywait") return;
     pollNow().then(function(){
+      if (MT !== m || m.step !== "tallywait") return;
       var dev = {}, a = aliveNos(), ok = MT.picks.map(String).concat(["skip"]);
       Object.keys(LV.votes || {}).forEach(function(v){ var c = String(LV.votes[v]); if (a.indexOf(+v) >= 0 && ok.indexOf(c) >= 0) dev[c] = (dev[c] || 0) + 1; });
       MT.dev = LV.ok ? dev : null;
@@ -1450,9 +1459,11 @@ var pollT = null, pollBusy = false;
 function pollNow(){
   if (!G || !G.live) return Promise.resolve();
   pollBusy = true;
-  return relayCall({a:"poll", r:G.code, s:G.secret, n:G.n, m:MT ? MT.mid : ""}).then(function(res){
+  var mid = MT ? MT.mid : "";
+  return relayCall({a:"poll", r:G.code, s:G.secret, n:G.n, m:mid}).then(function(res){
     pollBusy = false; LV.tried = true;
-    if (res && res.ok){ LV.ok = true; LV.fails = 0; LV.seen = res.seen; LV.joined = res.joined; LV.sos = res.sos || {}; LV.votes = res.votes || {}; LV.noms = res.noms || {}; LV.at = Date.now(); }
+    if (res && res.ok){ LV.ok = true; LV.fails = 0; LV.seen = res.seen; LV.joined = res.joined; LV.sos = res.sos || {}; LV.at = Date.now();
+      if (mid === (MT ? MT.mid : "")){ LV.votes = res.votes || {}; LV.noms = res.noms || {}; } }   // an answer about an earlier meeting or vote is ignored
     else { LV.fails++; if (LV.fails >= 2) LV.ok = false; }
     paintLive(); checkSos();
   });
