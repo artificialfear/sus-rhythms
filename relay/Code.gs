@@ -37,7 +37,37 @@ function rpc(p) { return handle_(p || {}); }
 
 // Run this once from the editor (select "authorize" → Run) after pasting a new version, so
 // Google asks for the permission to load the app page from GitHub.
-function authorize() { UrlFetchApp.fetch(APP_URL, { muteHttpExceptions: true }); }
+function authorize() {
+  UrlFetchApp.fetch(APP_URL, { muteHttpExceptions: true });
+  SpreadsheetApp.openById(ROSTER_SHEET).getName();
+}
+
+/* ---------- class rosters from Band Ninja (teacher PIN) ---------- */
+// The Band Ninja Tracker (per-block tabs, column A = "Last, First"). This script runs as Mat,
+// who owns the sheet, so the board needs no Google sign-in. Locked behind a teacher PIN kept
+// in Script Properties (never in the code): the first PIN used is the one that's saved.
+// To change it: Project Settings → Script Properties → edit or delete PIN.
+var ROSTER_SHEET = '1SMjkABPZx4e1wHdsZ3aRcmyw17SfEYueodGK_UQICIw';
+var ROSTER_TABS = { b1: '1st Block', b3: '3rd Block', b4: '4th Block', b6: '6th Block', b7: '7th Block' };
+function roster_(p) {
+  var C = CacheService.getScriptCache();
+  var bad = Number(C.get('pinbad') || 0);
+  if (bad >= 5) return { err: 'locked' };
+  var pin = String(p.k || '').replace(/[^0-9]/g, '');
+  if (pin.length < 4) return { err: 'pin' };
+  var props = PropertiesService.getScriptProperties(), saved = props.getProperty('PIN');
+  if (!saved) props.setProperty('PIN', pin);
+  else if (saved !== pin) { C.put('pinbad', String(bad + 1), 600); return { err: 'pin' }; }
+  var ss = SpreadsheetApp.openById(ROSTER_SHEET), data = {}, missing = [];
+  for (var id in ROSTER_TABS) {
+    var sh = ss.getSheetByName(ROSTER_TABS[id]);
+    if (!sh) { missing.push(ROSTER_TABS[id]); continue; }
+    data[id] = sh.getRange('A2:A200').getDisplayValues()
+      .map(function (r) { return String(r[0] || '').trim(); })
+      .filter(function (x) { return !!x; });
+  }
+  return { ok: true, data: data, missing: missing };
+}
 
 function page_(q) {
   var html = appHtml_();
@@ -94,6 +124,7 @@ function handle_(p) {
   try {
     var a = String(p.a || 'ping');
     if (a === 'ping') return { ok: true, t: Date.now() };
+    if (a === 'roster') return roster_(p);
     var r = String(p.r || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
     if (r.length !== 6) return { err: 'code' };
     var C = CacheService.getScriptCache();

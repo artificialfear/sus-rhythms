@@ -82,5 +82,17 @@ ok(X.rpc({ a: 'state', r: R, p: 1, dv: D(1) }).st.phase === 'rhythm', 'rpc() run
 ok(X.rpc({ a: 'ping' }).ok && X.rpc(null).ok, 'rpc() ping');
 ok(JSON.parse(X.doGet({ parameter: { a: 'ping' } }).getContent()).ok, 'GET with an action still answers JSON');
 
+
+// rosters through the relay, behind the teacher PIN (first PIN used is saved)
+const Y = makeContext();
+ok(call(Y, { a: 'roster', k: '12' }).err === 'pin', 'short PIN refused');
+const r1 = call(Y, { a: 'roster', k: '246810' });
+ok(r1.ok && r1.data.b1.length === 3 && r1.data.b1[0] === 'Quill, Avery' && r1.data.b7.length === 0, 'first PIN saved and rosters returned');
+ok(Y._props.PIN === '246810', 'PIN kept in Script Properties');
+ok(call(Y, { a: 'roster', k: '246810' }).ok, 'same PIN works again');
+for (let i = 0; i < 5; i++) ok(call(Y, { a: 'roster', k: '999999' }).err === 'pin', 'wrong PIN refused ' + (i + 1));
+ok(call(Y, { a: 'roster', k: '246810' }).err === 'locked', 'locked after 5 wrong PINs, even with the right one');
+ok(!JSON.stringify(call(Y, { a: 'roster', k: '999999' })).includes('Quill'), 'no names leak on a wrong PIN');
+
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 process.exit(fails ? 1 : 0);

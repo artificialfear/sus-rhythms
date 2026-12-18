@@ -69,3 +69,8 @@ Mat's choices (2026-11-20): Apps Script relay; iPad nominations pick the suspect
 - UrlFetchApp adds a scope: after pasting Code.gs, run `authorize()` once in the editor, then Manage deployments → New version.
 - Tests: `python3 tests/gas.py` (iPads with relay background requests blocked play through the relay page; google.script.run is stood in by tests/relay-server.js → /__rpc). smoke.py now serves the page with RELAY_URL blank (hands-only game); live_races.py hook patched to `window.SUS = {`.
 - Unverified on real hardware: HtmlService page on student iPads (Safari partitions iframe storage, so a refresh may need a teacher reset of that number), Apps Script load with ~30 iPads.
+
+## 1.4.0 (2026-12-18): rosters through the relay
+- The board's Google sign-in client ID was blank on the ViewBoard (it never used Part Copier), and the GIS popup is untested there. Now, with no client ID on the device, `bnLoad` calls the relay `a=roster&k=PIN` (`relayRoster()`), and the relay (running as Mat, owner of the tracker) reads `ROSTER_SHEET` tabs A2:A200 with SpreadsheetApp. The same `shortNames()` and apply path is used. The Google sign-in path still works when a client ID is set.
+- PIN: Script Properties `PIN` (first PIN used is saved; change or delete it in Project Settings → Script Properties). 5 wrong tries → `locked` for 10 min (cache `pinbad`). Board keeps it in `sus.pin`, and a wrong PIN clears it. Mat's real PIN is not in the repo, and tests use a fake one.
+- `authorize()` now also opens the tracker, so the Sheets permission is granted along with UrlFetch.

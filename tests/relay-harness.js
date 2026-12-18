@@ -18,10 +18,18 @@ function makeContext() {
     remove: k => { store.delete(String(k)); },
   };
   let locked = false;
+  const props = {};
+  const tabs = { '1st Block': ['Quill, Avery', 'Rowe, Blake', 'Quinn, Avery'], '3rd Block': ['Stone, Casey'], '4th Block': ['Tate, Devon', 'Underwood, Emery'], '6th Block': ['Vale, Finley'], '7th Block': [] };
   const ctx = {
     console,
     CacheService: { getScriptCache: () => Cache },
     LockService: { getScriptLock: () => ({ tryLock: () => { if (locked) return false; locked = true; return true; }, releaseLock: () => { locked = false; } }) },
+    // Fictional students only. Script Properties and a stand-in Band Ninja Tracker.
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (props[k] == null ? null : props[k]), setProperty: (k, v) => { props[k] = String(v); } }) },
+    SpreadsheetApp: { openById: id => {
+      if (id !== '1SMjkABPZx4e1wHdsZ3aRcmyw17SfEYueodGK_UQICIw') throw new Error('no access');
+      return { getName: () => 'Band Ninja Tracker', getSheetByName: n => (tabs[n] ? { getRange: () => ({ getDisplayValues: () => tabs[n].map(x => [x]).concat([[''], ['']]) }) } : null) };
+    } },
     // UrlFetchApp reads the local index.html (the real one fetches it from GitHub Pages).
     UrlFetchApp: { fetch: () => { const t = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'); return { getResponseCode: () => 200, getContentText: () => t }; } },
     HtmlService: { createHtmlOutput: h => { const o = { _c: String(h), meta: {}, getContent() { return this._c; }, setTitle(t) { this.title = t; return this; }, addMetaTag(k, v) { this.meta[k] = v; return this; } }; return o; } },
@@ -32,7 +40,7 @@ function makeContext() {
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'relay', 'Code.gs'), 'utf8'), ctx, { filename: 'Code.gs' });
-  ctx._store = store;
+  ctx._store = store; ctx._props = props;
   return ctx;
 }
 const call = (ctx, params, body) => {

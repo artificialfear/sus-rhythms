@@ -257,7 +257,7 @@ code.k{background:var(--bg2);padding:.05em .35em;border-radius:6px;border:1px so
 <!-- ================= SETUP ================= -->
 <section class="screen" id="setup">
   <div class="wrap">
-    <h1>Sus Rhythms <span class="muted" style="font-size:.55em">· Game setup · v1.3.0</span></h1>
+    <h1>Sus Rhythms <span class="muted" style="font-size:.55em">· Game setup · v1.4.0</span></h1>
     <div id="resumeBox"></div>
     <div class="grid2">
       <div class="panel">
@@ -266,10 +266,10 @@ code.k{background:var(--bg2);padding:.05em .35em;border-radius:6px;border:1px so
         <label class="f">Roster <span class="muted">(one name per line; saved only on this device)</span></label>
         <textarea id="roster" rows="6" placeholder="Leave empty to play with numbers only"></textarea>
         <div class="bn-box">
-          <div class="row" style="margin:0 -4px"><button class="btn small primary" id="bnLoad">⬇ Load all blocks from Band Ninja</button><span class="muted" id="bnInfo" style="font-size:.9em"></span></div>
+          <div class="row" style="margin:0 -4px"><button class="btn small primary" id="bnLoad">⬇ Load all blocks from Band Ninja</button><input id="bnPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Teacher PIN" style="width:130px;display:none"><span class="muted" id="bnInfo" style="font-size:.9em"></span></div>
           <div id="bnMsg" style="font-size:.92em;margin:2px 0 4px"></div>
           <details id="bnSetup"><summary class="muted" style="cursor:pointer;font-size:.9em">Band Ninja connection</summary>
-            <div style="font-size:.9em" class="muted">Reads column A of the 1st, 3rd, 4th, 6th and 7th Block tabs (read-only) using your Google sign-in. Uses the same Google client ID as Part Copier.</div>
+            <div style="font-size:.9em" class="muted">Reads column A of the 1st, 3rd, 4th, 6th and 7th Block tabs (read-only) using your Google sign-in. Uses the same Google client ID as Part Copier. <b>Leave the client ID blank</b> to load through your iPad relay instead: no sign-in, just your teacher PIN.</div>
             <label class="f">Google sign-in client ID</label><input id="bnClient" style="width:100%" placeholder="1234…apps.googleusercontent.com" spellcheck="false">
             <label class="f">Band Ninja Tracker link</label><input id="bnSheet" style="width:100%" spellcheck="false">
             <div class="row" style="margin:6px -4px 0"><button class="btn small" id="bnSave">Save</button><button class="btn small" id="bnForget">Sign out</button></div>
@@ -448,7 +448,7 @@ code.k{background:var(--bg2);padding:.05em .35em;border-radius:6px;border:1px so
 <script>
 (function(){
 "use strict";
-var VERSION = "1.3.0";
+var VERSION = "1.4.0";
 var APP_URL = "https://artificialfear.github.io/sus-rhythms/";
 var RELAY_URL = "https://script.google.com/macros/s/AKfycbzjS07cDEzZ0P2WOH6DoWUw9WEeNvIm0DajruJc8__z_bcwKvkjO8dUAY1hGbwG-vi4/exec";   // default Apps Script /exec URL for the live relay (set after deploying relay/Code.gs)
 
@@ -1712,7 +1712,24 @@ function renderBn(){
   $("bnClient").value = cfg.clientId || ""; $("bnSheet").value = cfg.sheetId ? "https://docs.google.com/spreadsheets/d/" + cfg.sheetId + "/edit" : "";
   var on = !!BN_TABS[clsId];
   $("bnInfo").textContent = !on ? "(no Band Ninja tab for this class)" : c.bnAt ? "This roster came from Band Ninja " + ago(c.bnAt) + "." : "";
-  if (!cfg.clientId) $("bnSetup").open = true;
+  var viaRelay = useRelayRoster();
+  $("bnPin").style.display = viaRelay && !load("sus.pin", "") ? "" : "none";
+  if (!cfg.clientId && !viaRelay) $("bnSetup").open = true;
+}
+// With no Google client ID on this device, rosters come through the relay (it runs as Mat and reads Band Ninja itself).
+function useRelayRoster(){ return !bnCfg().clientId && !!relayUrl(); }
+function relayRoster(){
+  var pin = ($("bnPin").value || "").replace(/\D/g, "") || load("sus.pin", "");
+  if (pin.length < 4) return Promise.reject(new Error("type your teacher PIN in the box next to the button"));
+  return relayCall({a:"roster", k:pin}, relayUrl()).then(function(res){
+    if (!res) throw new Error("couldn't reach the relay");
+    if (res.err === "pin"){ save("sus.pin", ""); $("bnPin").value = ""; $("bnPin").style.display = ""; throw new Error("that PIN didn't match"); }
+    if (res.err === "locked") throw new Error("too many wrong PINs. Wait 10 minutes and try again");
+    if (!res.ok) throw new Error(res.msg || res.err || "the relay couldn't read Band Ninja");
+    save("sus.pin", pin); $("bnPin").value = ""; $("bnPin").style.display = "none";
+    if (res.missing && res.missing.length) toast("Missing tab: " + res.missing.join(", "));
+    return res.data || {};
+  });
 }
 function ago(t){ var m = Math.round((Date.now() - t) / 60000); return m < 2 ? "just now" : m < 90 ? m + " min ago" : m < 36 * 60 ? Math.round(m / 60) + " hours ago" : Math.round(m / 1440) + " days ago"; }
 $("bnSave").onclick = function(){
@@ -1727,8 +1744,8 @@ $("bnForget").onclick = function(){
   bnSay("Signed out of Google for this app.", "ok");
 };
 $("bnLoad").onclick = function(){
-  var b = this; b.disabled = true; bnSay("Signing in and reading Band Ninja…");
-  bnFetch(false).then(function(data){
+  var b = this, viaRelay = useRelayRoster(); b.disabled = true; bnSay(viaRelay ? "Reading Band Ninja…" : "Signing in and reading Band Ninja…");
+  (viaRelay ? relayRoster() : bnFetch(false)).then(function(data){
     var parts = [];
     Object.keys(BN_TABS).forEach(function(id){
       var names = shortNames(data[id] || []);

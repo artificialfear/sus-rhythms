@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0 — 2026-12-18
+- **Load rosters with no Google sign-in.** If the board has no Google client ID, "Load all blocks from Band Ninja" now goes through your relay, which reads the Band Ninja Tracker as you. Type your teacher PIN once and the board remembers it. Then picking a class fills its names.
+- The PIN is kept in the relay's Script Properties, never in the code. The first PIN used is the one saved. After 5 wrong tries, it locks for 10 minutes.
+
 ## 1.3.0 — 2026-12-18
 - **iPads now connect on the school network.** Student iPads couldn't reach the game from the GitHub site (the student filter blocks those background connections). The QR code now opens the game through your Google relay, the same way students open the Band Ninja Dojo, and the iPads connect from there.
 - If a student opens the regular site and can't connect, a **Tap to reconnect** button switches them over, keeping their game code and number.
