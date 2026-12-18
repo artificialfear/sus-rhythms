@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 — 2026-12-18
+- The live iPad relay link is now built in, so the ViewBoard and iPads connect with nothing to paste.
+- Setup screen shows the right version number.
+
 ## 1.2.1 — 2026-12-15
 - iPads: taps on names and votes no longer get lost when the screen refreshes in the background.
 - Board: canceling a meeting, or choosing "Skip: I'll pick", while nominations are being counted no longer gets overwritten by the late count.
