@@ -11,7 +11,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):   # same page plus a test-only hook into the app's private variables
         if not self.path.startswith('/index.html'): return super().do_GET()
-        t = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read().replace('window.SUS', 'window.ev = function(s){ return eval(s); }; window.SUS', 1).encode()
+        t = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read().replace('window.SUS = {', 'window.ev = function(s){ return eval(s); }; window.SUS = {', 1).encode()
         self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(t))); self.end_headers(); self.wfile.write(t)
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{srv.server_address[1]}/index.html'

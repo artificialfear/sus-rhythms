@@ -69,5 +69,18 @@ call(X, { a: 'host' }, { r: R, s: S, d: { phase: 'rhythm', alive: [1] } });
 ok(call(X, { a: 'state', r: R, p: 1, dv: D(1) }).st._t > 0, 'relay stamps its clock on the state');
 ok(call(X, { a: 'state', r: R, p: 99, dv: D(1) }).err === 'num', 'bad number rejected');
 
+
+// student page served by the relay (HtmlService), and google.script.run.rpc()
+const pg = X.doGet({ parameter: { role: 'abc-123<x>', n: '7' } });
+const h = pg.getContent();
+ok(h.indexOf('window.SUS_GAS={"role":"ABC123","n":7}') > 0, 'page carries the cleaned code and number');
+ok(h.indexOf('src="https://artificialfear.github.io/sus-rhythms/lib/vexflow') > 0 && h.indexOf('src="lib/') < 0, 'page loads its libraries from GitHub Pages');
+ok(h.indexOf('<x>') < 0, 'page escapes nothing it shouldn\'t');
+ok(pg.meta.viewport && pg.title === 'Sus Rhythms', 'page has a title and viewport');
+ok(X._store.get('app:n') && X.doGet({ parameter: {} }).getContent().length === h.length - '{"role":"ABC123","n":7}'.length + '{"role":"","n":0}'.length, 'app page cached in pieces and reused');
+ok(X.rpc({ a: 'state', r: R, p: 1, dv: D(1) }).st.phase === 'rhythm', 'rpc() runs the same actions');
+ok(X.rpc({ a: 'ping' }).ok && X.rpc(null).ok, 'rpc() ping');
+ok(JSON.parse(X.doGet({ parameter: { a: 'ping' } }).getContent()).ok, 'GET with an action still answers JSON');
+
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 process.exit(fails ? 1 : 0);

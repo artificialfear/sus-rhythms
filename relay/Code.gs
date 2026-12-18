@@ -8,6 +8,10 @@
  * no email. Nothing about roles is ever sent here: each iPad works out its own role from
  * the game code, so the relay never knows who the imposters are.
  *
+ * Student page: opening the /exec link with no action (e.g. /exec?role=CODE, from the QR code)
+ * serves the app from GitHub Pages through HtmlService, and the iPad talks to the relay through
+ * google.script.run.rpc(). Needs UrlFetchApp: run authorize() once after pasting.
+ *
  * Deploy: Deploy > New deployment > Web app > Execute as: Me > Who has access: Anyone.
  * Later updates: Deploy > Manage deployments > pencil > Version: New version > Deploy
  * (keeps the same /exec URL).
@@ -17,7 +21,57 @@ var TTL = 21600;          // 6 hours, the CacheService maximum
 var SEEN_MS = 20000;      // an iPad counts as connected if it checked in within 20 s
 var MAX_PLAYERS = 63;
 
-function doGet(e) { return out_(handle_((e && e.parameter) || {})); }
+var APP_URL = 'https://artificialfear.github.io/sus-rhythms/';
+
+// No action → serve the student page from here, the same way the Band Ninja Dojo is served.
+// Student iPads on the school network reach Apps Script pages fine but not background requests
+// from the GitHub site, so the iPad talks to the relay through google.script.run instead.
+function doGet(e) {
+  var q = (e && e.parameter) || {};
+  if (!q.a) return page_(q);
+  return out_(handle_(q));
+}
+
+// Called by the relay-served student page (google.script.run.rpc).
+function rpc(p) { return handle_(p || {}); }
+
+// Run this once from the editor (select "authorize" → Run) after pasting a new version, so
+// Google asks for the permission to load the app page from GitHub.
+function authorize() { UrlFetchApp.fetch(APP_URL, { muteHttpExceptions: true }); }
+
+function page_(q) {
+  var html = appHtml_();
+  var role = String(q.role || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 6);
+  var n = parseInt(q.n, 10); n = (n >= 1 && n <= MAX_PLAYERS) ? n : 0;
+  var boot = '<script>window.SUS_GAS=' + JSON.stringify({ role: role, n: n }) + ';</script>';
+  html = html.replace(/src="lib\//g, 'src="' + APP_URL + 'lib/');
+  var at = html.indexOf('<script');
+  html = at >= 0 ? html.slice(0, at) + boot + html.slice(at) : html + boot;
+  return HtmlService.createHtmlOutput(html)
+    .setTitle('Sus Rhythms')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// The app page from GitHub Pages, cached for 10 minutes in 90 KB pieces (cache values max out at 100 KB).
+function appHtml_() {
+  var C = CacheService.getScriptCache();
+  var meta = C.get('app:n');
+  if (meta) {
+    var keys = [];
+    for (var i = 0; i < Number(meta); i++) keys.push('app:' + i);
+    var got = C.getAll(keys), parts = [];
+    for (var j = 0; j < keys.length; j++) { if (got[keys[j]] == null) { parts = null; break; } parts.push(got[keys[j]]); }
+    if (parts) return parts.join('');
+  }
+  var res = UrlFetchApp.fetch(APP_URL + 'index.html?t=' + Date.now(), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('Could not load the app page (' + res.getResponseCode() + ')');
+  var html = res.getContentText();
+  var put = {}, count = 0;
+  for (var k = 0; k < html.length; k += 90000) put['app:' + (count++)] = html.slice(k, k + 90000);
+  put['app:n'] = String(count);
+  try { C.putAll(put, 600); } catch (err) {}
+  return html;
+}
 
 function doPost(e) {
   var p = {};

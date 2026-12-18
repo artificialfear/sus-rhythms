@@ -14,6 +14,7 @@ function makeContext() {
       if (v.length > 100 * 1024) throw new Error('Argument too large');
       store.set(String(k), { v, exp: now() + Math.min(ttl || 600, 21600) * 1000 });
     },   // real put() returns void
+    putAll: (o, ttl) => { Object.keys(o).forEach(k => Cache.put(k, o[k], ttl)); },
     remove: k => { store.delete(String(k)); },
   };
   let locked = false;
@@ -21,6 +22,9 @@ function makeContext() {
     console,
     CacheService: { getScriptCache: () => Cache },
     LockService: { getScriptLock: () => ({ tryLock: () => { if (locked) return false; locked = true; return true; }, releaseLock: () => { locked = false; } }) },
+    // UrlFetchApp reads the local index.html (the real one fetches it from GitHub Pages).
+    UrlFetchApp: { fetch: () => { const t = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'); return { getResponseCode: () => 200, getContentText: () => t }; } },
+    HtmlService: { createHtmlOutput: h => { const o = { _c: String(h), meta: {}, getContent() { return this._c; }, setTitle(t) { this.title = t; return this; }, addMetaTag(k, v) { this.meta[k] = v; return this; } }; return o; } },
     ContentService: {
       MimeType: { JSON: 'application/json' },
       createTextOutput: s => { const o = { _c: String(s), _m: 'text/plain', getContent() { return this._c; }, setMimeType(m) { this._m = m; return this; } }; return o; },

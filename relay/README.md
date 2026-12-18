@@ -20,7 +20,12 @@ A tiny Google Apps Script web app that passes game phases from the ViewBoard to 
 7. Send that URL to Claude to build into the app, or paste it into **Setup → Live iPad connection → Save**, then **Test connection**.
 
 ## Updating it later
-Paste the new `Code.gs` → **Deploy → Manage deployments** → pencil icon → Version: **New version** → **Deploy**. Don't use "New deployment", which would change the URL.
+1. Paste the new `Code.gs` over the old one and **Save**.
+2. In the function menu at the top (next to **Run**), pick **authorize** and click **Run**. Click through Google's permission prompts (Advanced → Go to Sus Rhythms Relay → Allow). This lets the relay load the student page from GitHub. You only need to do it when Google asks for a new permission.
+3. **Deploy → Manage deployments** → pencil icon → Version: **New version** → **Deploy**. Don't use "New deployment", which would change the URL.
+
+## Student iPads
+Student iPads can't reach the relay from the GitHub site (the student filter blocks it), so the QR code on the board opens the game through the relay link instead, like the Band Ninja Dojo. Opening the /exec link with no action serves the student page.
 
 ## Limits
 Apps Script handles a class of about 30 iPads checking in every 2–4 seconds fine. If it ever slows down or errors, the board shows **"iPads offline: use hands"** and the game keeps going with hand signals.

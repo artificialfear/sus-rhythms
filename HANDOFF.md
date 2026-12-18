@@ -60,3 +60,12 @@ Mat's choices (2026-11-20): Apps Script relay; iPad nominations pick the suspect
 - `renderPlayer()` redraws only when the HTML changed; the countdown is filled in separately. Pass `true` after changing a button by hand.
 - `closeNominations` / `closeVote` drop the answer if the teacher has moved on (`MT !== m`). `pollNow` ignores votes and nominations for an earlier `mid`.
 - `tests/live_races.py` plays a 30-student class against the real relay code and covers all of the above.
+
+## 1.3.0 (2026-12-18): student page served by the relay
+- First real class test (Dec 18): the board connected to the relay, but **every** student iPad got "Can't reach the game". Students can open the Band Ninja Dojo (an Apps Script /exec page) fine, so the student filter blocks cross-site `fetch()` from github.io to script.google.com / script.googleusercontent.com, not Apps Script pages.
+- Fix: `doGet` with no `a` serves the student page via HtmlService (`page_()`): it pulls index.html from GitHub Pages with UrlFetchApp (cached 10 min in 90 KB CacheService pieces), points `lib/` at GitHub Pages, and injects `window.SUS_GAS = {role, n}`. With `GAS` set, `relayCall()` goes through `google.script.run.rpc(params)` (`rpc()` = `handle_()`), and the page opens straight to the role screen (auto-joins when `n` is given).
+- Board QR = `G.relay + "?role=CODE"` when live (else the GitHub link). `#qr[data-url]` holds the link (used by tests).
+- GitHub student page: after 2 failed polls, `spConn` adds a "Tap to reconnect" link (`target=_top`) to `relay?role=CODE&n=NO`.
+- UrlFetchApp adds a scope: after pasting Code.gs, run `authorize()` once in the editor, then Manage deployments → New version.
+- Tests: `python3 tests/gas.py` (iPads with relay background requests blocked play through the relay page; google.script.run is stood in by tests/relay-server.js → /__rpc). smoke.py now serves the page with RELAY_URL blank (hands-only game); live_races.py hook patched to `window.SUS = {`.
+- Unverified on real hardware: HtmlService page on student iPads (Safari partitions iframe storage, so a refresh may need a teacher reset of that number), Apps Script load with ~30 iPads.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 — 2026-12-18
+- **iPads now connect on the school network.** Student iPads couldn't reach the game from the GitHub site (the student filter blocks those background connections). The QR code now opens the game through your Google relay, the same way students open the Band Ninja Dojo, and the iPads connect from there.
+- If a student opens the regular site and can't connect, a **Tap to reconnect** button switches them over, keeping their game code and number.
+- Needs the new relay code pasted in once (see relay/README.md, "Updating it later").
+
 ## 1.2.2 — 2026-12-18
 - The live iPad relay link is now built in, so the ViewBoard and iPads connect with nothing to paste.
 - Setup screen shows the right version number.

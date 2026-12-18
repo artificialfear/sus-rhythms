@@ -11,8 +11,15 @@ def ok(cond, msg):
     print(('PASS ' if cond else 'FAIL ') + msg)
     if not cond: fails.append(msg)
 
+import re
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
+    def do_GET(self):
+        # this is the hands-only game: serve the page with no built-in relay
+        if self.path.split('?')[0] == '/index.html':
+            body = re.sub(r'var RELAY_URL = "[^"]*";', 'var RELAY_URL = "";', open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()).encode()
+            self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body); return
+        return super().do_GET()
 handler = functools.partial(Quiet, directory=ROOT)
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
